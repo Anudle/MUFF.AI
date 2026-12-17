@@ -35,6 +35,16 @@ export interface Provenance {
   ingested_at: string | null;
 }
 
+/**
+ * Which bracket a matchup belongs to in a playoff week, as the provider
+ * reports it: "playoff" is the championship side, "consolation" everything
+ * else played that week, null a regular-season game. This is the provider's
+ * raw claim — a third-place game may still arrive as "playoff" — so the
+ * digest derives the title path itself (facts.ts) and uses this only to know
+ * the playoffs have started and who is in the field.
+ */
+export type Bracket = "playoff" | "consolation" | null;
+
 /** Thrown for weeks outside the played range; mapped to WEEK_NOT_AVAILABLE. */
 export class WeekNotAvailableError extends Error {
   constructor(week: number, league: LeagueContext) {

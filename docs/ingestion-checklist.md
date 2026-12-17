@@ -45,6 +45,12 @@ Pick the recap week in the week selector (it defaults to the *current* week —
 check the header says the week you want). One `matchups` block per card; seven for
 fourteen teams.
 
+In a playoff week (15–17) also set `"bracket"` on every block: `"playoff"` for
+cards under Yahoo's Playoffs heading, `"consolation"` for the rest. Leave it
+out in the regular season. The digest works out who advanced from the scores;
+it needs the earlier playoff weeks uploaded too, or it cannot tell a semifinal
+from a placement game.
+
 | Fixture field | Yahoo |
 |---|---|
 | `teams[].team` | Team name on the card, exactly as in step 1 |

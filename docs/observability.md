@@ -60,8 +60,9 @@ quality query can split API weeks from hand-transcribed degraded-mode weeks
 (`ingested_by` names the transcriber). The model never sees provenance and the
 groundedness checker ignores it.
 
-`whatsapp_queued` (MUFF-62) says whether the run wrote its outbox record; it
-does not mean WhatsApp delivery. That is the sender's job, and the sender
+`whatsapp_queued` (MUFF-62) says whether the run wrote its outbox record, and
+`delivered` is now the same value (the Telegram league chat was retired in
+December 2026); neither means the message is in WhatsApp. That is the sender's job, and the sender
 logs its own `MUFF_WA` line per drained record (`week, run_id, status,
 poll_status, error`) to wherever it runs.
 
@@ -123,7 +124,9 @@ PR) → **LLM-as-judge** for tone/quality (costs a call, not built yet) →
   slot besides the rankings); power rankings covering all teams with ranks
   1..N exactly once; no model-authored movement arrows (render.ts owns
   those); an "up from Nth"/"down from Nth" claim must point the way the
-  rank actually moved; rendered text within Telegram's 4096.
+  rank actually moved; rendered text within 4096 characters (the check is still called
+  `telegram_length`: it was Telegram's hard limit, and it is kept as the
+  one-scroll budget so archived runs stay comparable).
   Team names are matched by `teamKey()` (`src/digest/team-names.ts`), not raw
   equality: Yahoo sends `Tebow’s Purity Ring` (U+2019) and the model writes
   `Tebow's` (U+0027), which made every real week-1 run fail this check as
@@ -139,9 +142,10 @@ the inline gate is the last line before the group chat.
 
 What it scores, in order:
 
-1. **Checker self-test** — the four synthetic `WeekFacts` in `eval/fixtures/`
+1. **Checker self-test** — the six synthetic `WeekFacts` in `eval/fixtures/`
    (a blowout week, a nail-biter with a tie, a no-transactions week, a
-   start/sit-blunder week) each get a programmatically grounded digest that
+   start/sit-blunder week, a playoff semifinal with consolation games, a
+   championship week with a third-place game) each get a programmatically grounded digest that
    must pass and a corrupted one — one number swapped for a value nowhere in
    the facts — that must fail. A checker that never flags anything looks
    identical to one that works, so CI proves it catches a planted

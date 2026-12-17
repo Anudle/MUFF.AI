@@ -248,6 +248,29 @@ async function main() {
     $("bracket").replaceChildren(...blocks);
   }
 
+  function renderAwards() {
+    const a = snap.awards;
+    $("awards-section").hidden = !a;
+    if (!a) return;
+    $("h-awards").textContent = `${snap.season} season awards`;
+    $("awards-headline").textContent = a.headline;
+    $("awards-champion").hidden = !a.champion;
+    $("awards-champion").textContent = a.champion ? `🏆 Champion: ${a.champion}${a.runner_up ? ` · runner-up ${a.runner_up}` : ""}` : "";
+    $("awards-intro").textContent = a.intro;
+    $("awards").replaceChildren(
+      ...a.items.map((item) =>
+        el("li", { class: me >= 0 && teams[me].team === item.winner ? "me" : "" }, [
+          el("span", { class: "award-emoji", text: item.emoji }),
+          el("div", { class: "rank-body" }, [
+            el("small", { class: "award-title", text: item.week === null ? item.title : `${item.title} · week ${item.week}` }),
+            el("b", { text: item.winner }),
+            el("p", { text: item.citation }),
+          ]),
+        ]),
+      ),
+    );
+  }
+
   function renderDigest() {
     const d = snap.digest;
     $("recap-section").hidden = !d;
@@ -319,6 +342,7 @@ async function main() {
     renderOdds();
     renderWhatIf();
     renderBracket();
+    renderAwards();
     renderDigest();
     renderLuck();
     renderRoad();

@@ -1,7 +1,7 @@
 # Tuesday runbook (MUFF-60)
 
 The digest Lambda fires **Tuesday 7:00 America/Denver** (`muff-digest-tuesday`,
-payload `{}` = "last completed week", delivers to `TELEGRAM_CHAT_ID`). This is
+payload `{}` = "last completed week", queues the digest for the WhatsApp sender). This is
 the half-asleep checklist: what to check before it fires, what to do when it
 doesn't. Every command runs from the repo root with `.env` in place.
 
@@ -71,7 +71,8 @@ aws lambda invoke --function-name muff-digest --region us-east-2 --cli-read-time
 ```
 
 Common causes: Yahoo 999 / token refresh failed (→ degraded mode), Anthropic
-key, Telegram bot removed from the group (`npm run telegram:chats`).
+key, or the outbox write failed (S3 permissions — the run throws, since the
+outbox is the only delivery).
 
 ### Lambda ran the wrong week
 
@@ -133,20 +134,15 @@ invoke manually after.
 
 ## Game of the Week poll (MUFF-40)
 
-The `MUFF_RUN` line carries `poll_posted` (this week's poll went out after the
-digest) and `poll_votes` (how many voted in the poll this run closed; `null`
-when there was none).
+The `MUFF_RUN` line carries `poll_posted`: a Game of the Week poll was queued
+in the outbox with the digest. The WhatsApp sender posts it after the text.
 
-- **`poll_posted: false` on a delivered run** — either Yahoo had no
-  projections for the upcoming week yet (off-season / final week: expected),
-  or `sendPoll` failed after the digest was delivered: look for "Game of the
-  Week poll failed" in the log. The digest is fine; post the poll by hand if
-  you care.
-- **No receipts in the recap although people voted** — the closing run
-  couldn't `stopPoll` ("Could not close week N poll" in the log; a poll
-  already closed by hand 400s). The tally is never lost: close it in Telegram
-  and the counts stay visible on the message.
-- **Rehearsing with `npm run digest` on Monday** never closes the live poll
-  (only a delivering run does), so the rehearsal has no receipts sentence.
-  That is expected, not a bug.
+- **`poll_posted: false` on a delivered run** — Yahoo had no projections for
+  the upcoming week yet (off-season / final week: expected). The digest is
+  fine.
+- **Poll queued but not in the group** — the sender's `MUFF_WA` line has
+  `poll_status: "failed"`; it is never retried. Post one by hand if you care.
+- **No "how the chat voted" line in the recap** — expected. Votes were only
+  ever counted from the Telegram poll, and the Telegram league chat was
+  retired in December 2026 (`docs/digest-design.md`).
 

@@ -1,8 +1,8 @@
 /**
  * MUFF-62 — the outbox write is the one seam between the digest Lambda and
  * the WhatsApp sender, so pin its two promises: the record shape/key the
- * sender reads, and "never throws" (a broken outbox must not cost the league
- * the Telegram digest that already went out).
+ * sender reads, and "never throws" (it returns null instead, and run.ts decides that a
+ * delivering run with nothing queued has failed).
  *
  * The store roots itself at process.cwd()/data when it is first imported, so
  * the test chdirs into a scratch dir BEFORE importing outbox.ts. Nothing here

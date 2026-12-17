@@ -1,7 +1,7 @@
 # Tuesday digest pipeline — design decisions (MUFF-38)
 
 Pipeline: `src/digest/{facts,generate,render}.ts` · Runner: `npm run digest`
-`npm run digest -- --week 15` for a specific week · `--send` delivers to `TELEGRAM_CHAT_ID`.
+`npm run digest -- --week 15` for a specific week · `--send` queues it for the WhatsApp sender.
 
 ## Workflow, not agent — the deliberate contrast with MUFF-13
 
@@ -14,9 +14,9 @@ open-ended tasks, workflows for prescribed ones.)
 
 ```
 gatherWeekFacts()            generateDigest()          renderDigest()
- results/standings/    →      ONE Opus call with   →    layout in code    →  Telegram
- transactions/rosters         JSON schema output         (*bold* works in
- → derived stats in CODE                                 TG + WhatsApp)
+ results/standings/    →      ONE Opus call with   →    layout in code    →  WhatsApp outbox
+ transactions/rosters         JSON schema output         (*bold* is native
+ → derived stats in CODE                                 WhatsApp markup)
 ```
 
 ## Grounding: compute in code, joke in the model
@@ -77,30 +77,44 @@ depended on them (`game_notes_count`, `trash_talk_*`, `waiver_watch_grounded`)
 are gone with the sections.
 
 Rendering is code, not model output: layout consistency shouldn't depend on
-sampling. `*bold*` renders in both Telegram (`Markdown` parse mode) and
-WhatsApp, so the same rendered string goes to both — no per-channel formatter.
+sampling. `*bold*` is native WhatsApp markup, and the league site renders the
+structured digest itself — no per-channel formatter.
 
-## Delivery: Telegram directly, WhatsApp via an outbox (MUFF-62)
+## Delivery: the WhatsApp outbox (MUFF-62)
 
-A delivering run sends to Telegram, posts the poll, then writes one record
-per week to `outbox/<season>-wNN.json` in the store (`src/digest/outbox.ts`:
-the text, the Game of the Week question/options, `status: "pending"`). A
-separate long-lived process, `src/whatsapp/`, drains that outbox into the
+A delivering run writes one record per week to `outbox/<season>-wNN.json` in
+the store (`src/digest/outbox.ts`: the text, the Game of the Week
+question/options, `status: "pending"`) and that is the whole of delivery. A
+separate long-lived process, `src/whatsapp/`, drains the outbox into the
 league's WhatsApp group. The Lambda never touches WhatsApp: it is stateless
-and short-lived, and a WhatsApp Web session is neither. The outbox write is
-non-fatal for the same reason the poll is — Telegram already has the digest.
-Design, trade-offs and the ToS caveat: `docs/whatsapp-sender.md`.
+and short-lived, and a WhatsApp Web session is neither. Design, trade-offs and
+the ToS caveat: `docs/whatsapp-sender.md`. The league site gets the same
+digest through `publishSite` (`docs/league-site.md`).
+
+**The Telegram league chat was retired in December 2026.** Until then a
+delivering run posted to Telegram first and treated the outbox as a non-fatal
+extra. The league reads WhatsApp and the site; the Telegram chat and its
+never-finished command bot had no traction, so both went. Two consequences
+worth knowing:
+
+- **The outbox write is now fatal.** It used to be a shrug because Telegram
+  already had the digest. Now it is the delivery, so `runDigest` throws if the
+  record cannot be written — a run that reports success with nothing queued is
+  the failure nobody would see. Everything else that can fail (archive, site)
+  still comes first and stays non-fatal.
+- **"Delivered" means queued.** If the sender process is down, the digest
+  waits in the outbox; the site still updates. `MUFF_RUN.delivered` is
+  `whatsapp_queued`.
+
+Telegram survives only as a private alert channel to the admin
+(`TELEGRAM_ADMIN_CHAT_ID`): WhatsApp sender failures and scout alerts, through
+the one function left in `src/telegram/bot.ts`.
 
 ## Game of the Week poll (MUFF-40)
 
-The digest was a broadcast; the poll makes it a loop. After the digest goes
-out, the run posts ONE native Telegram poll (`sendPoll`, non-anonymous) for
-the upcoming week's marquee matchup; the next Tuesday's run closes it
-(`stopPoll`) and the recap opens with receipts ("73% of you backed Barry. The
-27% were right."). Exactly one poll a week — a single Game of the Week is an
-event, seven polls is a chore.
-
-Where each decision lives, and why:
+One native WhatsApp poll a week for the upcoming week's marquee matchup,
+posted by the sender right after the digest. Exactly one — a single Game of
+the Week is an event, seven polls is a chore.
 
 - **Selection is code** (`pickGameOfTheWeek` in `facts.ts`): the upcoming
   scoreboard's closest projected margin, tiebreak combined points-for. The
@@ -108,35 +122,72 @@ Where each decision lives, and why:
   to the chat, a projected margin can. Yahoo publishes projections for
   `current_week` by Tuesday, so `gatherWeekFacts` fetches `week + 1` and
   treats any failure (off-season, final week, fixture provider) as "no poll",
-  never as a failed digest.
+  never as a failed digest. In the playoffs only title games are candidates
+  (see "Playoff weeks").
 - **The tease is layout** (`render.ts`): teams, records, projections, "vote
-  below". The poll is a separate Telegram message, so the digest points at it
+  below". The poll is a separate message, so the digest points at it
   deterministically; the model is told not to mention it.
-- **Receipts are facts** (`deriveGroupPredictions`): the closed tally becomes
-  `group_predictions` with percentages computed in code, and the prompt has
-  the recap open with them. Nobody voted → `null` → the prompt says don't
-  mention polls at all, and `poll_receipts_grounded` in the eval fails any
-  prose that talks votes without a closed poll behind it.
-- **State rides with the rankings** (`history.ts`): the posting run records
-  `chat_id` + `message_id` under `polls["season:week"]`; the closing run
-  writes the `tally` back, so re-running a week reuses the count instead of
-  re-closing (Telegram 400s on a closed poll).
-- **Only a delivering run closes a poll** (`pollLookup` in `run.ts`). A
-  `npm run digest` dry run on Monday must not kill the chat's live vote, so
-  it reads a cached tally or reports "still open" and produces a digest
-  without receipts. The Tuesday text will differ from the rehearsal by one
-  sentence; that's the price of a safe rehearsal.
-- **The poll is posted after the digest and its failure is logged, not
-  thrown.** Ordering follows run.ts's rule: everything that can fail comes
-  before the send. Losing a poll is a shrug; losing the digest is not.
+- **It is post-only.** WhatsApp votes are end-to-end encrypted and are not
+  read back (`docs/whatsapp-sender.md`).
 
-Two Telegram constraints shaped this. `open_period`/`close_date` cap at 600 s,
-so a week-long poll cannot self-close at kickoff — votes cast after Thursday
-night count, and the chat polices that itself (the poll is non-anonymous, so
-everyone can see who voted when). And `stopPoll` returns counts only: who
-voted arrives as `poll_answer` updates that Telegram keeps for 24 h and no
-process here consumes, so the digest names the split, never the voters — the
-poll message itself shows the names.
+**Receipts are dormant.** While the poll lived in Telegram, the next Tuesday's
+run closed it (`stopPoll`) and the recap opened with how the chat voted ("73%
+of you backed Barry. The 27% were right."). That needed a vote count, and the
+only source was the Telegram poll. The pure half is still here —
+`deriveGroupPredictions` turns a tally into `group_predictions` with
+percentages computed in code, the prompt opens the recap with them when
+present, and `poll_receipts_grounded` fails any prose that talks votes without
+them — but `gatherWeekFacts` passes no tally, so `group_predictions` is always
+null and the model is told not to mention polls. It comes back the day
+something can count WhatsApp votes; nothing else has to change.
+
+## Playoff weeks
+
+Weeks 15–17 are a different story from weeks 1–14 — the standings stop
+moving and the bracket is the news — so the facts say so. `src/digest/playoffs.ts`
+adds one block, `playoffs` (null in the regular season):
+`{round, advanced, eliminated, previously_eliminated, champion, runner_up, next_round}`.
+
+**The title path is derived, not read off the provider.** Each matchup carries
+the provider's `bracket` flag (`playoff` / `consolation` / null), but that flag
+is loose: a third-place game can arrive flagged `playoff`. So the rule is in
+code: *a game decides the title only if neither team has already lost a title
+game.* That drops third-place and placement games in later rounds without
+hard-coding the bracket's shape, and it is why a playoff week fetches the
+earlier playoff weeks too (two extra scoreboard calls at most). The flag is
+only trusted for round one, where it is the one thing that says who made the
+field. Alternative not chosen: seeding the field from the standings in code —
+the league's seeding tie-breaker is head-to-head (`league-rules.md`) and
+re-implementing Yahoo's tie-breaks to guess what Yahoo already published is
+how the digest ends up disagreeing with the app.
+
+What changes in a playoff week, all in `facts.ts`:
+
+- Each result is tagged `bracket: "playoff" | "consolation"` (the derived
+  one). `closest_game` and `biggest_blowout` are picked from title games only,
+  so a consolation rout can't be the week's superlative. With a single
+  title game (the final) both are null — one game is neither the closest nor
+  the biggest of anything; its margin is still on the result.
+- `bench_points` and `worst_start_sit` cover only teams that played. A team
+  with no game has a locked roster; there is nothing to roast.
+- `game_of_the_week` is picked from next week's title games only and carries
+  `round`. This applies from the week-14 digest, whose upcoming week is the
+  quarterfinals.
+- Regular-season weeks are untouched: no `bracket` key, `playoffs: null`.
+
+The prompt tells the model that playoff status comes from `playoffs` and
+nowhere else, and that the bracket outranks the record in the power rankings.
+Two things stay out of the model's hands entirely: the header's round name and
+the `🏆 Champion` line are layout (`render.ts`), same reasoning as the movement
+arrows. Two rule checks back it up (`src/eval/checks.ts`): `playoff_order` (no
+team out of the bracket ranked above one still in it; champion first) and
+`champion_grounded` (no "champion" in the prose of a playoff week until the
+facts name one).
+
+Not handled: Sleeper playoff weeks (its `bracket` is always null, so they
+read as regular weeks), first-round byes in the round name (the round is named
+from the number of title games; this league's 8-team bracket has no byes), and
+the league site, which deliberately stops at week 14.
 
 ## Model: Opus 4.8, no tiering
 
@@ -150,6 +201,11 @@ would optimize the wrong thing.
 By Tuesday, Yahoo's `current_week` has advanced past the games being recapped —
 so with no `--week` arg the pipeline recaps `current_week - 1` (or the final
 week of a finished season). Explicit `--week N` overrides for backfills.
+
+One exception, for the Tuesday after the final: `current_week` cannot advance
+past `end_week`, so if Yahoo has not yet set `is_finished`, "current − 1" would
+recap the semifinals a second time. When `current_week` is the last week and
+every game in it is `postevent`, the pipeline recaps that week instead.
 
 ## League-wide rosters (data-layer extension)
 

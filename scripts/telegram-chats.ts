@@ -1,16 +1,12 @@
 /**
  * Print every chat the bot has seen recently, with its id — the way to find
- * TELEGRAM_CHAT_ID for the league group without posting anything in it.
+ * TELEGRAM_ADMIN_CHAT_ID (your private chat with the bot, where WhatsApp
+ * sender failures and scout alerts go). Message the bot once, then run this.
  *
  *   npm run telegram:chats
  *
- * Adding the bot to a group produces a `my_chat_member` update on its own, so
- * nobody has to message the group. Two caveats:
- *  - getUpdates only returns updates the bot hasn't already consumed with an
- *    offset, and Telegram keeps them ~24h. If the group isn't listed, remove
- *    and re-add the bot, then run this again.
- *  - If `npm run bot` is polling at the same time it will eat the updates
- *    first; stop it before running this.
+ * getUpdates only returns updates Telegram still holds (~24h). If your chat
+ * isn't listed, message the bot again and re-run.
  */
 
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN;
@@ -46,12 +42,12 @@ for (const u of json.result ?? []) {
 }
 
 if (seen.size === 0) {
-  console.log("No updates pending. Add the bot to the group (or remove and re-add it), then re-run.");
+  console.log("No updates pending. Send the bot a message, then re-run.");
 } else {
   console.log(`\nChats the bot has seen (${seen.size}):\n`);
   for (const { chat, how } of seen.values()) {
     const label = chat.title ?? [chat.first_name, chat.username && `@${chat.username}`].filter(Boolean).join(" ");
     console.log(`  ${String(chat.id).padStart(16)}  ${chat.type.padEnd(10)}  ${label}  [${how}]`);
   }
-  console.log("\nGroups have negative ids. Put the league group's id in .env as TELEGRAM_CHAT_ID, then redeploy.\n");
+  console.log("\nPut your private chat's id in .env as TELEGRAM_ADMIN_CHAT_ID.\n");
 }

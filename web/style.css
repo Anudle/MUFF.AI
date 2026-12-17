@@ -93,6 +93,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* This week: the delivered digest, as written. */
 .headline { margin: 10px 0 8px; font-size: 17px; font-weight: 600; font-style: italic; line-height: 1.3; color: var(--gold); text-wrap: balance; }
 .recap { margin: 0; color: var(--ink); font-size: 15px; line-height: 1.55; white-space: pre-line; }
+
+/* Season awards: same list as the rankings, an emoji where the rank number goes. */
+.champion { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
+.awards { margin-top: 12px; }
+.award-emoji { font-size: 18px; line-height: 1.3; }
+.award-title { display: block; color: var(--muted); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
 .fine { margin: 14px 0 0; color: var(--muted); font-size: 12px; }
 
 /* Playoff picture: first-round ties on the left, the round they feed on the right. */

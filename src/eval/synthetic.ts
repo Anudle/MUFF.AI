@@ -17,6 +17,20 @@
 import type { Digest } from "../digest/generate.ts";
 import type { WeekFacts } from "../digest/facts.ts";
 
+/**
+ * Standings order, except in a playoff week, where teams still in the bracket
+ * go first (champion, then runner-up, at the end) — the order playoff_order
+ * demands of the real model.
+ */
+function rankedForPlayoffs(facts: WeekFacts): WeekFacts["standings"] {
+  const p = facts.playoffs ?? null;
+  const rows = [...facts.standings].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
+  if (!p) return rows;
+  const tier = (team: string) =>
+    team === p.champion ? 0 : p.advanced.includes(team) ? 1 : team === p.runner_up ? 2 : 3;
+  return rows.sort((a, b) => tier(a.team) - tier(b.team));
+}
+
 /** A deliberately boring digest where every cited number is a fact. */
 export function buildGroundedDigest(facts: WeekFacts): Digest {
   const hi = facts.highest_scorer;
@@ -37,8 +51,8 @@ export function buildGroundedDigest(facts: WeekFacts): Digest {
       ` ${lo.team} managed ${lo.points} points, the floor of the week.` +
       ` ${bench.team} left ${bench.bench_points} points sitting on the bench.` +
       ` ${under.team} came in ${Math.abs(under.delta)} under projection.`,
-    power_rankings: facts.standings.map((s, i) => ({
-      rank: s.rank ?? i + 1,
+    power_rankings: rankedForPlayoffs(facts).map((s, i) => ({
+      rank: i + 1,
       team: s.team,
       comment: `${s.record}, ${s.points_for} points for.`,
     })),

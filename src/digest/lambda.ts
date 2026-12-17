@@ -43,7 +43,8 @@ export async function handler(event: DigestEvent | null | undefined) {
     run_id: result.run_id,
     season: result.season,
     week: result.week,
-    delivered: result.sent_to !== null,
+    // Delivered means queued for the WhatsApp sender; posting is that process's job.
+    delivered: result.whatsapp_queued,
     // MUFF-58: "manual" marks a hand-transcribed week (degraded mode) so a
     // season's cost/quality queries can split API weeks from fixture weeks.
     source: result.provenance.source,
@@ -55,9 +56,9 @@ export async function handler(event: DigestEvent | null | undefined) {
     // generations it took (2 = the first one failed and was regenerated).
     gate_pass: result.gate.pass,
     generations: result.gate.attempts.length,
-    // MUFF-40: did the Game of the Week poll go out, and how many voted last week.
-    poll_posted: result.poll_posted,
-    poll_votes: result.poll_votes,
+    // Whether a Game of the Week poll was queued with the digest. The key is
+    // unchanged from when it was a Telegram poll, so saved queries keep working.
+    poll_posted: result.poll_queued,
     // MUFF-62: queued in the outbox for the WhatsApp sender (delivery is that process's job).
     whatsapp_queued: result.whatsapp_queued,
     site_published: result.site_published !== null,

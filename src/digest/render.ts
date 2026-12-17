@@ -1,16 +1,23 @@
 /**
  * MUFF-38 — render the structured digest to chat text.
  *
- * Deterministic: layout lives in code, not in the model. *bold* renders in
- * BOTH Telegram (Markdown parse_mode) and WhatsApp, which is the whole
- * forwarding story — one format, two apps.
+ * Deterministic: layout lives in code, not in the model. *bold* is native
+ * WhatsApp markup, and WhatsApp is where this text goes.
  */
 
 import type { Digest } from "./generate.ts";
 import type { WeekFacts } from "./facts.ts";
+import type { PlayoffRound } from "./playoffs.ts";
 import { teamKey } from "./team-names.ts";
 
 const medals = ["🥇", "🥈", "🥉"];
+
+const roundTitle: Record<PlayoffRound, string> = {
+  quarterfinal: "Quarterfinals",
+  semifinal: "Semifinals",
+  championship: "Championship",
+  "playoff round": "Playoffs",
+};
 
 /** ▲2 / ▼1 / — / 🆕, computed from last week's PUBLISHED rankings — never by the model. */
 function movement(
@@ -30,11 +37,17 @@ function movement(
 }
 
 export function renderDigest(facts: WeekFacts, d: Digest): string {
+  // Round and champion are layout, like the arrows: the model writes about
+  // them, but the line that names the winner is never the model's to get wrong.
+  const playoffs = facts.playoffs ?? null;
   const lines: string[] = [
-    `🏈 *MUFF WEEKLY — Week ${facts.week}* 🏈`,
+    `🏈 *MUFF WEEKLY — Week ${facts.week}${playoffs ? ` · ${roundTitle[playoffs.round]}` : ""}* 🏈`,
     "",
     `_${d.headline}_`,
     "",
+    ...(playoffs?.champion
+      ? [`🏆 *Champion: ${playoffs.champion}*${playoffs.runner_up ? ` — runner-up ${playoffs.runner_up}` : ""}`, ""]
+      : []),
     d.recap,
     "",
     "*👑 Power rankings*",
@@ -45,14 +58,14 @@ export function renderDigest(facts: WeekFacts, d: Digest): string {
           `${medals[p.rank - 1] ?? `${p.rank}.`}${movement(p.team, p.rank, facts.previous_power_rankings)} *${p.team}* — ${p.comment}`,
       ),
   ];
-  // MUFF-40: the poll itself is a separate Telegram message; this is the
+  // MUFF-40: the poll itself is a separate WhatsApp message; this is the
   // deterministic tease above it. Layout, not prose, so no model involved.
   const game = facts.game_of_the_week;
   if (game && game.teams.length === 2) {
     const [a, b] = game.teams;
     lines.push(
       "",
-      `*🎯 Game of the Week ${game.week}*`,
+      `*🎯 Game of the Week ${game.week}${game.round ? ` · ${roundTitle[game.round]}` : ""}*`,
       `${a.team} (${a.record}) vs ${b.team} (${b.record}) — projected ${a.projected}–${b.projected}. Vote below 👇`,
     );
   }

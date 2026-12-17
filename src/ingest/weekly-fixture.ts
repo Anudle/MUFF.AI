@@ -116,7 +116,15 @@ export const WeeklyFixtureSchema = z.strictObject({
   league: name,
   season: z.string().regex(/^\d{4}$/, "expected a 4-digit season"),
   week: z.number().int().min(1).max(18),
-  matchups: z.array(z.strictObject({ teams: z.tuple([MatchupTeam, MatchupTeam]) })).min(1),
+  matchups: z
+    .array(
+      z.strictObject({
+        teams: z.tuple([MatchupTeam, MatchupTeam]),
+        /** Playoff weeks only: which side of the bracket Yahoo shows the game on. Leave out in the regular season. */
+        bracket: z.enum(["playoff", "consolation"]).nullable().default(null),
+      }),
+    )
+    .min(1),
   standings: z.array(StandingRow).min(2),
   transactions: z.array(Transaction).default([]),
   bench_points: z.array(BenchTotal).default([]),
@@ -327,6 +335,7 @@ export function toWeekInputs(
     const is_tied = a.points === b.points;
     return {
       status: "postevent" as string | null,
+      bracket: m.bracket,
       is_tied,
       winner: is_tied ? null : a.points > b.points ? a.team : b.team,
       teams: m.teams.map((t) => ({
