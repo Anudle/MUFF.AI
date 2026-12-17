@@ -132,7 +132,8 @@ export function buildServer(): McpServer {
       title: "Get week results (all matchups)",
       description:
         "Every matchup in the league for one week: both teams, managers, actual and " +
-        "projected points, and winners. Use for league-wide weekly recaps, highest/" +
+        "projected points, winners and, in a playoff week, which bracket each game " +
+        "is in (playoff or consolation). Use for league-wide weekly recaps, highest/" +
         "lowest scorer of the week, or blowout/upset questions — this is the digest's " +
         "primary data source. For just the user's own game use get_matchup. Read-only.",
       inputSchema: { week: weekParam },

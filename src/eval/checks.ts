@@ -43,7 +43,11 @@ export interface EvalReport {
   checks: CheckResult[];
 }
 
-/** Telegram's hard per-message limit; sendMessage rejects anything longer. */
+/**
+ * Was Telegram's hard per-message limit. The league chat is retired, but the
+ * number is kept as the one-scroll budget (and the check id as it was) so
+ * archived runs stay comparable.
+ */
 export const TELEGRAM_MESSAGE_LIMIT = 4096;
 
 const NUM_RE = /\d+(?:\.\d+)?/g;
@@ -188,6 +192,41 @@ export function evaluateRecord({ facts, digest, text }: EvalRecord): EvalReport 
       : pollTalk.length === 0
         ? "no poll in facts, no poll talk in prose"
         : `no poll in facts, yet prose talks votes in: ${pollTalk.map(([f]) => f).join(", ")}`,
+  );
+
+  // --- playoffs ---------------------------------------------------------------
+  // Who is alive is a fact, so the order it implies is checked in code: the
+  // champion first, and nobody out of the bracket ranked above a team still in
+  // it. A regular-season week (or a record from before playoffs were handled)
+  // passes untouched.
+  const playoffs = facts.playoffs ?? null;
+  const rankOf = new Map(digest.power_rankings.map((p) => [teamKey(p.team), p.rank]));
+  const alive = playoffs ? (playoffs.champion ? [playoffs.champion] : playoffs.advanced) : [];
+  const aliveKeys = new Set(alive.map(teamKey));
+  const worstAlive = Math.max(0, ...alive.map((t) => rankOf.get(teamKey(t)) ?? Infinity));
+  const jumped = digest.power_rankings.filter((p) => !aliveKeys.has(teamKey(p.team)) && p.rank < worstAlive);
+  check(
+    "playoff_order",
+    jumped.length === 0,
+    !playoffs
+      ? "not a playoff week"
+      : jumped.length === 0
+        ? `${alive.length} team(s) still in the bracket rank above everyone else`
+        : `ranked above a team still in the bracket: ${jumped.map((p) => `${p.team} (${p.rank})`).join(", ")}`,
+  );
+
+  // "Champion" is a result, not a mood: in a playoff week before the final
+  // has a winner, prose that crowns anyone has invented the ending.
+  const crowned =
+    playoffs && !playoffs.champion ? proseFields(digest).filter(([, v]) => /\bchamp(?:ion)?s?\b/i.test(v)) : [];
+  check(
+    "champion_grounded",
+    crowned.length === 0,
+    crowned.length === 0
+      ? playoffs?.champion
+        ? `champion in facts: ${playoffs.champion}`
+        : "nobody crowned without a champion in the facts"
+      : `no champion in facts, yet prose crowns one in: ${crowned.map(([f]) => f).join(", ")}`,
   );
 
   // --- format: the rendered message ------------------------------------------

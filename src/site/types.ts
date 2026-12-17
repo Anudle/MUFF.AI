@@ -41,6 +41,19 @@ export interface SiteDigest {
   power_rankings: { rank: number; team: string; comment: string; prev_rank: number | null }[];
 }
 
+/**
+ * The season awards, once they have been sent (npm run awards -- --send).
+ * Winners, titles and weeks are code's; the headline, intro and citations
+ * are the model's, already gated.
+ */
+export interface SiteAwards {
+  headline: string;
+  intro: string;
+  champion: string | null;
+  runner_up: string | null;
+  items: { emoji: string; title: string; winner: string; week: number | null; citation: string }[];
+}
+
 export interface SeasonSnapshot {
   league: string;
   season: string;
@@ -54,6 +67,8 @@ export interface SeasonSnapshot {
   remaining: { week: number; matchups: [number, number][] }[];
   /** The latest delivered digest. Absent until a delivering run has written one. */
   digest?: SiteDigest;
+  /** Absent until the season's awards have been sent. */
+  awards?: SiteAwards;
 }
 
 /** What deriveSeason needs — plain shapes, so tests need no provider. */

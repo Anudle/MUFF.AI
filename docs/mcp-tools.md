@@ -59,7 +59,7 @@ The user's own roster for one week.
 The user's head-to-head matchup for one week.
 
 - **Input:** `week?: int (1–18)`
-- **Returns:** `{league, season, week, my_team, status, is_tied, winner, teams: [{team, manager, points, projected_points}]}`
+- **Returns:** `{league, season, week, my_team, status, bracket, is_tied, winner, teams: [{team, manager, points, projected_points}]}` — `bracket` is `"playoff"`, `"consolation"` or `null` (regular season)
 - **Constraints:** user's game only — use `get_week_results` for the whole league; read-only
 
 ### `get_standings`
@@ -81,8 +81,9 @@ Recent league roster moves, newest first.
 Every matchup in the league for one week (the digest's primary source).
 
 - **Input:** `week?: int (1–18)`
-- **Returns:** `{league, season, week, matchups: [{status, is_tied, winner, teams: [{team, manager, points, projected_points}]}]}`
+- **Returns:** `{league, season, week, matchups: [{status, bracket, is_tied, winner, teams: [{team, manager, points, projected_points}]}]}`
 - **Constraints:** read-only
+- **`bracket`** is the provider's own flag: `"playoff"` (championship side), `"consolation"`, or `null` in the regular season. It is one field because the agent cannot answer "who is still alive" without it, and it is loose on purpose — Yahoo can flag a third-place game `"playoff"`. The digest does not trust it for that (see "Playoff weeks" in `digest-design.md`); Sleeper always returns `null` because its bracket lives on an endpoint that is not wired up.
 
 ### `search_league_history`
 Semantic search over past digests (headline, recap, per-team ranking lines,

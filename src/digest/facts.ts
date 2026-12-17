@@ -25,6 +25,7 @@ import {
 } from "../mcp/data.ts";
 import type { Provenance } from "../mcp/provider.ts";
 import { loadPowerRankings, type PollTally } from "./history.ts";
+import { derivePlayoffs, roundName, titleGames, type PlayoffFacts, type PlayoffRound } from "./playoffs.ts";
 import { teamKey } from "./team-names.ts";
 
 // Slots that score points. Everything else (BN, IR) rides the pine.
@@ -49,7 +50,20 @@ export interface WeekFacts {
     is_tied: boolean;
     teams: { team: string; manager: string | null; points: number | null; projected: number | null }[];
     margin: number | null;
+    /**
+     * Playoff weeks only (absent otherwise): "playoff" decides the title,
+     * "consolation" is everything else played that week. Derived in
+     * playoffs.ts, not the provider's raw flag.
+     */
+    bracket?: "playoff" | "consolation";
   }[];
+  /**
+   * Round, who advanced, who is out, the champion. null in the regular
+   * season; absent on records archived before playoff weeks were handled.
+   * In a playoff week closest_game and biggest_blowout cover title games
+   * only, and bench_points / worst_start_sit only teams that played.
+   */
+  playoffs?: PlayoffFacts | null;
   highest_scorer: { team: string; points: number } | null;
   lowest_scorer: { team: string; points: number } | null;
   closest_game: { teams: string[]; margin: number } | null;
@@ -86,10 +100,12 @@ export interface WeekFacts {
    * MUFF-40: next week's Game of the Week, picked HERE — the upcoming matchup
    * with the closest projected margin (tiebreak: combined points-for). The
    * model never chooses it. null when the provider has no upcoming week or no
-   * projections for it.
+   * projections for it. Once the playoffs start only title games are
+   * candidates, and `round` names the round.
    */
   game_of_the_week: {
     week: number;
+    round?: PlayoffRound;
     teams: { team: string; manager: string | null; record: string; projected: number }[];
     projected_margin: number;
   } | null;
@@ -126,25 +142,42 @@ export interface WeekInputs {
   upcoming?: Awaited<ReturnType<typeof getWeekResults>> | null;
   /** MUFF-40: the closed poll for THIS week, if one was posted and closed. */
   poll?: PollTally | null;
+  /** Every playoff week before this one, oldest first. Empty or absent in the regular season and round one. */
+  earlier_playoff_weeks?: Awaited<ReturnType<typeof getWeekResults>>[];
 }
 
-/**
- * MUFF-40: how gather gets last week's poll result. Injected because closing
- * a Telegram poll is a side effect run.ts owns (and a dry run must not do).
- */
-export type PollLookup = (season: string, week: number) => Promise<PollTally | null>;
-
-export async function gatherWeekFacts(week?: number, opts: { poll?: PollLookup } = {}): Promise<WeekFacts> {
+export async function gatherWeekFacts(week?: number): Promise<WeekFacts> {
   const league = await resolveLeague();
   // For the Tuesday digest with no explicit week, recap the LAST completed
   // week: during the season Yahoo's current_week has already advanced by
   // Tuesday morning.
-  const w =
+  let w =
     week ??
     (league.is_finished ? league.current_week : Math.max(league.start_week, league.current_week - 1));
 
-  const results = await getWeekResults(w);
+  let results = await getWeekResults(w);
+  // The Tuesday after the final: current_week cannot advance past end_week,
+  // so until Yahoo flips is_finished the rule above would recap the
+  // semifinals again. If the last week is fully played, that is the week.
+  if (week === undefined && !league.is_finished && league.current_week === league.end_week && w < league.end_week) {
+    const last = await getWeekResults(league.end_week);
+    if (last.matchups.length > 0 && last.matchups.every((m) => m.status === "postevent")) {
+      w = league.end_week;
+      results = last;
+    }
+  }
+  // Who is still alive depends on every earlier round, so a playoff week
+  // walks back until it reaches the regular season (two extra fetches at most).
+  const earlier: (typeof results)[] = [];
+  if (results.matchups.some((m) => m.bracket === "playoff")) {
+    for (let x = w - 1; x >= league.start_week; x--) {
+      const prior = await getWeekResults(x);
+      if (!prior.matchups.some((m) => m.bracket === "playoff")) break;
+      earlier.unshift(prior);
+    }
+  }
   return deriveWeekFacts(w, {
+    earlier_playoff_weeks: earlier,
     results,
     standings: await getStandings(),
     transactions: await getTransactions(15),
@@ -154,7 +187,9 @@ export async function gatherWeekFacts(week?: number, opts: { poll?: PollLookup }
     // Off-season, final week, or a provider that refuses future weeks
     // (fixture mode): no upcoming scoreboard means no poll, not a failed digest.
     upcoming: await getWeekResults(w + 1).catch(() => null),
-    poll: opts.poll ? await opts.poll(results.season, w) : null,
+    // No vote source: the Telegram league chat that hosted the poll is retired
+    // and WhatsApp votes cannot be read back (docs/whatsapp-sender.md).
+    poll: null,
   });
 }
 
@@ -162,10 +197,16 @@ export async function gatherWeekFacts(week?: number, opts: { poll?: PollLookup }
 function pickGameOfTheWeek(
   upcoming: WeekInputs["upcoming"],
   standings: WeekFacts["standings"],
+  /** Teams already out of the title race (team keys). */
+  out: Set<string>,
 ): WeekFacts["game_of_the_week"] {
   if (!upcoming) return null;
   const byTeam = new Map(standings.map((s) => [teamKey(s.team), s]));
-  const candidates = upcoming.matchups
+  // Once the upcoming week is a playoff week, only a game that decides the
+  // title is worth a poll — never a consolation or placement game.
+  const title = titleGames(upcoming, out);
+  const pool = title.length > 0 ? title : upcoming.matchups;
+  const candidates = pool
     .filter(
       (m) =>
         m.teams.length === 2 &&
@@ -183,6 +224,7 @@ function pickGameOfTheWeek(
   if (!pick) return null;
   return {
     week: upcoming.week,
+    ...(title.length > 0 ? { round: roundName(title.length) } : {}),
     teams: pick.teams.map((t) => ({
       team: t.team!,
       manager: t.manager,
@@ -220,7 +262,8 @@ function deriveGroupPredictions(
  * Everything the digest model is allowed to cite is computed here.
  */
 export function deriveWeekFacts(w: number, inputs: WeekInputs): WeekFacts {
-  const { results, standings, transactions, rosters } = inputs;
+  const { results, standings, transactions } = inputs;
+  const playoffs = derivePlayoffs(results, inputs.earlier_playoff_weeks ?? [], inputs.upcoming ?? null);
   // --- matchup-level facts ---------------------------------------------------
   const games = results.matchups.map((m) => {
     const pts = m.teams.map((t) => t.points).filter((p): p is number => p !== null);
@@ -237,14 +280,19 @@ export function deriveWeekFacts(w: number, inputs: WeekInputs): WeekFacts {
         projected: t.projected_points,
       })),
       margin,
+      ...(playoffs ? { bracket: playoffs.title.has(m) ? ("playoff" as const) : ("consolation" as const) } : {}),
     };
   });
 
   const scored = games.flatMap((g) => g.teams).filter((t) => t.points !== null);
   const byPoints = [...scored].sort((a, b) => b.points! - a.points!);
-  const decided = games.filter((g) => g.margin !== null && !g.is_tied);
-  const closest = [...decided].sort((a, b) => a.margin! - b.margin!)[0] ?? null;
-  const blowout = [...decided].sort((a, b) => b.margin! - a.margin!)[0] ?? null;
+  // In a playoff week the closest game and the blowout are about the title.
+  const decided = games.filter((g) => g.margin !== null && !g.is_tied && (!playoffs || g.bracket === "playoff"));
+  // A superlative needs something to be compared with: the final is the only
+  // title game of its week, and "closest game and biggest blowout" of one is noise.
+  const comparable = !playoffs || decided.length > 1;
+  const closest = comparable ? ([...decided].sort((a, b) => a.margin! - b.margin!)[0] ?? null) : null;
+  const blowout = comparable ? ([...decided].sort((a, b) => b.margin! - a.margin!)[0] ?? null) : null;
 
   const deltas = scored
     .filter((t) => t.projected !== null)
@@ -252,6 +300,12 @@ export function deriveWeekFacts(w: number, inputs: WeekInputs): WeekFacts {
     .sort((a, b) => b.delta - a.delta);
 
   // --- roster-level facts (bench points, start/sit) --------------------------
+  // A team with no game in a playoff week has a locked roster and nothing to
+  // be roasted for; the regular season is left exactly as it was.
+  const playing = new Set(games.flatMap((g) => g.teams.map((t) => teamKey(t.team))));
+  const rosters = playoffs
+    ? { ...inputs.rosters, teams: inputs.rosters.teams.filter((t) => playing.has(teamKey(t.team))) }
+    : inputs.rosters;
   const bench = rosters.teams
     .map((t) => ({
       team: t.team,
@@ -303,6 +357,7 @@ export function deriveWeekFacts(w: number, inputs: WeekInputs): WeekFacts {
     season: results.season,
     week: w,
     results: games,
+    playoffs: playoffs?.facts ?? null,
     highest_scorer: byPoints[0] ? { team: byPoints[0].team, points: byPoints[0].points! } : null,
     lowest_scorer: byPoints.at(-1)
       ? { team: byPoints.at(-1)!.team, points: byPoints.at(-1)!.points! }
@@ -324,7 +379,7 @@ export function deriveWeekFacts(w: number, inputs: WeekInputs): WeekFacts {
     worst_start_sit: worstStartSit,
     standings: standingsRows,
     previous_power_rankings: inputs.previous_power_rankings,
-    game_of_the_week: pickGameOfTheWeek(inputs.upcoming ?? null, standingsRows),
+    game_of_the_week: pickGameOfTheWeek(inputs.upcoming ?? null, standingsRows, playoffs?.out ?? new Set()),
     group_predictions: deriveGroupPredictions(inputs.poll ?? null, games),
     provenance: inputs.provenance,
     recent_transactions: transactions.transactions.slice(0, 10).map((t) => ({

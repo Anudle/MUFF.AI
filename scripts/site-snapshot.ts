@@ -10,7 +10,7 @@
  */
 
 import { deriveSeason } from "../src/site/derive.ts";
-import { carriedDigest, SITE_KEY } from "../src/site/publish.ts";
+import { carriedAwards, carriedDigest, SITE_KEY } from "../src/site/publish.ts";
 import { gatherSeasonInputs } from "../src/site/season.ts";
 import { simulate } from "../src/site/sim.ts";
 import { store, storeLabel } from "../src/store.ts";
@@ -19,6 +19,8 @@ const snapshot = deriveSeason(await gatherSeasonInputs());
 // Keep the recap the last delivering digest run put there; this script has none of its own.
 const digest = await carriedDigest(snapshot.season);
 if (digest) snapshot.digest = digest;
+const awards = await carriedAwards(snapshot.season);
+if (awards) snapshot.awards = awards;
 await store.write(SITE_KEY, snapshot);
 
 const odds = simulate(snapshot);

@@ -10,8 +10,9 @@
  * cross-process handoff in this repo uses (fixtures, history, run archive),
  * so no queue service is needed for one message a week.
  *
- * Writing the outbox is deliberately NOT fatal, same rule as the Telegram
- * poll: by the time this runs the digest is already in the Telegram chat.
+ * enqueueWhatsApp never throws, but since the Telegram league chat was
+ * retired (December 2026) this write IS the delivery, so run.ts treats a
+ * null return as a failed run.
  */
 
 import { store } from "../store.ts";
@@ -25,7 +26,7 @@ export interface OutboxRecord {
   /** The rendered digest, verbatim — `*bold*` is native WhatsApp markup. */
   text: string;
   created_at: string;
-  /** Game of the Week, same question and options as the Telegram poll (MUFF-40). */
+  /** Game of the Week (MUFF-40), picked in facts.ts. */
   poll?: { question: string; options: string[] };
   status: "pending" | "sent" | "failed";
   sent_at?: string;

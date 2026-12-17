@@ -3,8 +3,8 @@
  *
  * Text first, then the poll. A failed text marks the record `failed` and
  * alerts the admin; a failed poll is recorded and logged but never blocks or
- * retries the text — the same shrug rule the Telegram poll follows in
- * src/digest/run.ts. Nothing here throws out of the loop: the daemon calls
+ * retries the text: losing a poll is a shrug, losing the digest is not.
+ * Nothing here throws out of the loop: the daemon calls
  * this on a timer and one bad record must not stop the next week's.
  */
 
@@ -63,7 +63,7 @@ export async function drainOutbox(): Promise<number> {
       record.error = (e as Error).message;
       progress(`WhatsApp send failed for ${key}: ${record.error}`);
       await notifyAdmin(
-        `❌ WhatsApp digest for week ${record.week} did NOT post: ${record.error}\n\nTelegram already has it. Fix the sender and set the outbox record back to "pending" to retry (${key}).`,
+        `❌ WhatsApp digest for week ${record.week} did NOT post: ${record.error}\n\nNothing else delivers the digest, so the group has not seen it. Fix the sender and set the outbox record back to "pending" to retry (${key}).`,
       );
     }
 

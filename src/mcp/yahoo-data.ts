@@ -18,6 +18,7 @@ import {
   resolveWeek,
   WeekNotAvailableError,
   type LeagueContext,
+  type Bracket,
 } from "./provider.ts";
 
 type Json = any;
@@ -283,8 +284,13 @@ function shapeMatchup(matchup: Record<string, Json>) {
     team_key: t.team_key as string,
   }));
   const winnerKey = matchup.winner_team_key;
+  // Yahoo flags both on the matchup: is_playoffs for any game in a playoff
+  // week's brackets, is_consolation for the losers' side of it.
+  const bracket: Bracket =
+    Number(matchup.is_consolation) === 1 ? "consolation" : Number(matchup.is_playoffs) === 1 ? "playoff" : null;
   return {
     status: matchup.status ?? null,
+    bracket,
     is_tied: Number(matchup.is_tied) === 1,
     winner: teams.find((t) => t.team_key === winnerKey)?.team ?? null,
     teams: teams.map(({ team_key, ...rest }) => rest),

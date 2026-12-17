@@ -23,6 +23,7 @@ import {
   resolveWeek,
   WeekNotAvailableError,
   type LeagueContext,
+  type Bracket,
 } from "./provider.ts";
 
 const SLOT_NAMES: Record<string, string> = {
@@ -220,6 +221,10 @@ function shapeMatchups(league: SleeperContext, entries: any[], week: number) {
         : undefined;
       return {
         status: played ? "postevent" : "midevent",
+        // Sleeper keeps its bracket on a separate endpoint (/winners_bracket)
+        // that is not wired up, so a Sleeper playoff week reads as a regular
+        // week and the digest's playoff facts stay null.
+        bracket: null as Bracket,
         is_tied,
         winner:
           top && !is_tied ? league.rosterName.get(top.roster_id) ?? null : null,
@@ -249,6 +254,7 @@ export async function getMatchup(week?: number) {
     week: w,
     my_team: league.my_team_name,
     status: matchup.status,
+    bracket: matchup.bracket,
     is_tied: matchup.is_tied,
     winner: matchup.winner,
     teams: matchup.teams.map(({ roster_id, ...rest }) => rest),

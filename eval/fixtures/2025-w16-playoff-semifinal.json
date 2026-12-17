@@ -1,0 +1,321 @@
+{
+ "league": "Monarch United (synthetic)",
+ "season": "2025",
+ "week": 16,
+ "results": [
+  {
+   "winner": "This One's for John",
+   "is_tied": false,
+   "teams": [
+    {
+     "team": "This One's for John",
+     "manager": null,
+     "points": 131.44,
+     "projected": 118.2
+    },
+    {
+     "team": "Super Mega Awesome ✨",
+     "manager": null,
+     "points": 92.18,
+     "projected": 109.66
+    }
+   ],
+   "margin": 39.26,
+   "bracket": "playoff"
+  },
+  {
+   "winner": "Cow Bellz",
+   "is_tied": false,
+   "teams": [
+    {
+     "team": "Anubis",
+     "manager": null,
+     "points": 104.3,
+     "projected": 112.48
+    },
+    {
+     "team": "Cow Bellz",
+     "manager": null,
+     "points": 106.92,
+     "projected": 108.04
+    }
+   ],
+   "margin": 2.62,
+   "bracket": "playoff"
+  },
+  {
+   "winner": "CharBenét Ramsey",
+   "is_tied": false,
+   "teams": [
+    {
+     "team": "CharBenét Ramsey",
+     "manager": null,
+     "points": 141.06,
+     "projected": 101.3
+    },
+    {
+     "team": "JustBoxes",
+     "manager": null,
+     "points": 71.5,
+     "projected": 88.72
+    }
+   ],
+   "margin": 69.56,
+   "bracket": "consolation"
+  },
+  {
+   "winner": "Tebow's Purity Ring",
+   "is_tied": false,
+   "teams": [
+    {
+     "team": "Tebow's Purity Ring",
+     "manager": null,
+     "points": 97.24,
+     "projected": 99.8
+    },
+    {
+     "team": "LUCAS'S LUCKY LIONS",
+     "manager": null,
+     "points": 96.1,
+     "projected": 97.36
+    }
+   ],
+   "margin": 1.14,
+   "bracket": "consolation"
+  }
+ ],
+ "playoffs": {
+  "round": "semifinal",
+  "advanced": [
+   "This One's for John",
+   "Cow Bellz"
+  ],
+  "eliminated": [
+   "Super Mega Awesome ✨",
+   "Anubis"
+  ],
+  "previously_eliminated": [],
+  "champion": null,
+  "runner_up": null,
+  "next_round": {
+   "round": "championship",
+   "games": [
+    [
+     "This One's for John",
+     "Cow Bellz"
+    ]
+   ]
+  }
+ },
+ "highest_scorer": {
+  "team": "CharBenét Ramsey",
+  "points": 141.06
+ },
+ "lowest_scorer": {
+  "team": "JustBoxes",
+  "points": 71.5
+ },
+ "closest_game": {
+  "teams": [
+   "Anubis",
+   "Cow Bellz"
+  ],
+  "margin": 2.62
+ },
+ "biggest_blowout": {
+  "winner": "This One's for John",
+  "loser": "Super Mega Awesome ✨",
+  "margin": 39.26
+ },
+ "overachiever": {
+  "team": "CharBenét Ramsey",
+  "delta": 39.76
+ },
+ "underachiever": {
+  "team": "Super Mega Awesome ✨",
+  "delta": -17.48
+ },
+ "bench_points": [
+  {
+   "team": "Anubis",
+   "manager": null,
+   "bench_points": 33.12
+  },
+  {
+   "team": "JustBoxes",
+   "manager": null,
+   "bench_points": 30.02
+  },
+  {
+   "team": "Super Mega Awesome ✨",
+   "manager": null,
+   "bench_points": 27.9
+  },
+  {
+   "team": "Tebow's Purity Ring",
+   "manager": null,
+   "bench_points": 21.3
+  },
+  {
+   "team": "This One's for John",
+   "manager": null,
+   "bench_points": 18.4
+  },
+  {
+   "team": "LUCAS'S LUCKY LIONS",
+   "manager": null,
+   "bench_points": 15.58
+  },
+  {
+   "team": "Cow Bellz",
+   "manager": null,
+   "bench_points": 12.66
+  },
+  {
+   "team": "CharBenét Ramsey",
+   "manager": null,
+   "bench_points": 9.14
+  }
+ ],
+ "worst_start_sit": {
+  "team": "Anubis",
+  "manager": null,
+  "benched": {
+   "name": "Neo Carter",
+   "points": 19.6
+  },
+  "started": {
+   "name": "Gus Poole",
+   "slot": "RB",
+   "points": 4.2
+  },
+  "delta": 15.4,
+  "would_have_flipped_result": true
+ },
+ "standings": [
+  {
+   "rank": 1,
+   "team": "This One's for John",
+   "manager": null,
+   "record": "11-4",
+   "points_for": 1688.42,
+   "streak": "W4"
+  },
+  {
+   "rank": 2,
+   "team": "Anubis",
+   "manager": null,
+   "record": "10-5",
+   "points_for": 1612.9,
+   "streak": "W1"
+  },
+  {
+   "rank": 3,
+   "team": "Cow Bellz",
+   "manager": null,
+   "record": "9-5-1",
+   "points_for": 1570.36,
+   "streak": "L1"
+  },
+  {
+   "rank": 4,
+   "team": "Super Mega Awesome ✨",
+   "manager": null,
+   "record": "9-6",
+   "points_for": 1594.08,
+   "streak": "L1"
+  },
+  {
+   "rank": 5,
+   "team": "CharBenét Ramsey",
+   "manager": null,
+   "record": "7-8",
+   "points_for": 1502.7,
+   "streak": "W2"
+  },
+  {
+   "rank": 6,
+   "team": "Tebow's Purity Ring",
+   "manager": null,
+   "record": "6-9",
+   "points_for": 1466.14,
+   "streak": "L3"
+  },
+  {
+   "rank": 7,
+   "team": "LUCAS'S LUCKY LIONS",
+   "manager": null,
+   "record": "5-10",
+   "points_for": 1431.52,
+   "streak": "W1"
+  },
+  {
+   "rank": 8,
+   "team": "JustBoxes",
+   "manager": null,
+   "record": "2-13",
+   "points_for": 1340.88,
+   "streak": "L6"
+  }
+ ],
+ "previous_power_rankings": [
+  {
+   "rank": 1,
+   "team": "This One's for John"
+  },
+  {
+   "rank": 2,
+   "team": "Anubis"
+  },
+  {
+   "rank": 3,
+   "team": "Cow Bellz"
+  },
+  {
+   "rank": 4,
+   "team": "Super Mega Awesome ✨"
+  },
+  {
+   "rank": 5,
+   "team": "CharBenét Ramsey"
+  },
+  {
+   "rank": 6,
+   "team": "Tebow's Purity Ring"
+  },
+  {
+   "rank": 7,
+   "team": "LUCAS'S LUCKY LIONS"
+  },
+  {
+   "rank": 8,
+   "team": "JustBoxes"
+  }
+ ],
+ "game_of_the_week": {
+  "week": 17,
+  "round": "championship",
+  "teams": [
+   {
+    "team": "This One's for John",
+    "manager": null,
+    "record": "11-4",
+    "projected": 120.14
+   },
+   {
+    "team": "Cow Bellz",
+    "manager": null,
+    "record": "9-5-1",
+    "projected": 111.9
+   }
+  ],
+  "projected_margin": 8.24
+ },
+ "group_predictions": null,
+ "provenance": {
+  "source": "synthetic",
+  "ingested_by": null,
+  "ingested_at": null
+ },
+ "recent_transactions": []
+}

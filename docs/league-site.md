@@ -79,6 +79,13 @@ than loading the school's logo file into a public repo. Gold is identity
 only; data stays blue (red for the unfavourable side) so the two never
 compete.
 
+**Season awards ride in the same snapshot.** `npm run awards -- --send`
+(`docs/awards-design.md`) adds an `awards` block to `site/season.json` in place,
+and both `publishSite()` and `npm run site:snapshot` carry it forward like the
+digest. The page shows it above the week's recap, and hides the section until
+the block exists. Whoever runs the awards script needs read and write on
+`site/season.json`; the digest role already has it.
+
 ## What the numbers mean
 
 - **All-play record** — each week, a team's result against all 13 other

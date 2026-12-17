@@ -19,7 +19,7 @@ import { priceRun, type RunCost } from "./cost.ts";
 import type { WeekFacts } from "./facts.ts";
 import { canonicalizeTeams } from "./team-names.ts";
 
-const MODEL = "claude-opus-4-8";
+export const MODEL = "claude-opus-4-8";
 
 export const DigestSchema = z.object({
   headline: z.string().describe("One punchy line for the top of the digest."),
@@ -60,6 +60,10 @@ Rules:
 - Whole numbers stay whole and decimals keep their decimal: 156.42 is "156.42", never "156".
 - If previous_power_rankings is present, treat it as what you published last week: rank with fresh eyes, but call out notable risers/fallers in comments using exact previous positions ("up from 7th" — and "up" means a smaller rank number now, "down" a larger one). Only mention a previous position if the rank actually changed. Movement arrows are added automatically — don't write arrow symbols yourself.
 - If group_predictions is present, the recap OPENS with the receipts: how the chat voted on last week's Game of the Week — the exact pct and total_votes given ("8 of 11 votes (73%) backed Barry"), which side the majority backed, and whether they were right. If group_predictions is absent, do not mention polls, votes or predictions at all.
+- If playoffs is present, this is a playoff week and the bracket is the story. Lead the headline and recap with it: the round (playoffs.round), who advanced, who was eliminated, and next week's games if playoffs.next_round lists them. If playoffs.champion is set, the season is over: crown the champion in the headline and give the runner-up their due. Only results with bracket "playoff" decide the title; "consolation" games are a footnote at most and never the lead.
+- Playoff status comes from playoffs and nowhere else. A team is alive only if it is in playoffs.advanced, out only if it is in playoffs.eliminated or playoffs.previously_eliminated, champion only if it is playoffs.champion; a team named nowhere in playoffs missed the playoffs. Never infer any of this from records, scores or seeds, and never say "champion" or "title" about a team unless playoffs.champion names it.
+- Power rankings in a playoff week still list every team, but the bracket outranks the record: the champion (if set) is 1 and the runner-up 2, every team in playoffs.advanced ranks above every team that is not, and the rest follow in your order.
+- If playoffs is null or absent it is a regular-season week: the rules above do not apply.
 - game_of_the_week is announced by the layout below the rankings, not by you — don't mention it.
 - No preamble, no meta-commentary. Fill the schema.`;
 }

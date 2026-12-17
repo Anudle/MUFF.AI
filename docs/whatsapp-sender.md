@@ -1,7 +1,8 @@
 # WhatsApp sender (MUFF-62)
 
 The Tuesday digest is written for the league's WhatsApp group. Until MUFF-62
-it landed on Telegram and someone forwarded it by hand. This doc records how
+it landed on Telegram and someone forwarded it by hand (the Telegram league
+chat itself was retired in December 2026 — WhatsApp is now the only delivery). This doc records how
 it now posts itself, and why it's built as a separate process rather than a
 line in the digest Lambda.
 
@@ -42,11 +43,11 @@ Instead the two processes share the thing they already share — the store:
 ```
 digest Lambda (Tue 7:00 MT, stateless)         whatsapp sender (long-lived, anywhere)
   runDigest --send                                every 60 s:
-   ├─ Telegram: sendMessage   (unchanged)          store.list("outbox") → pending
-   ├─ Telegram: sendPoll      (unchanged)          sock.sendMessage(WA_GROUP_JID, {text})
-   └─ store.write("outbox/<season>-wNN.json")      sock.sendMessage(WA_GROUP_JID, {poll})
-        {status:"pending", text, poll}             store.write(same key, status:"sent"|"failed")
-        non-fatal (Telegram already has it)        on failure → Telegram DM to the admin
+   └─ store.write("outbox/<season>-wNN.json")      store.list("outbox") → pending
+        {status:"pending", text, poll}             sock.sendMessage(WA_GROUP_JID, {text})
+        fatal if it fails: this is the             sock.sendMessage(WA_GROUP_JID, {poll})
+        only delivery (since Dec 2026)             store.write(same key, status:"sent"|"failed")
+                                                   on failure → Telegram DM to the admin
 ```
 
 `src/digest/outbox.ts` owns the record; `src/whatsapp/` owns the session and
@@ -55,24 +56,29 @@ is unchanged. Why not SQS: one message a week does not need a queue service,
 and the store is already the cross-process seam for fixtures, history and the
 run archive. Why the digest doesn't call the sender directly: they are not in
 the same process, and must not be — a WhatsApp outage can never block the
-Telegram recap.
+digest run, its archive or the league site.
+
+Until December 2026 the run also posted to a Telegram league chat, and the
+outbox was a non-fatal extra. That chat is retired, so the outbox record is
+now the delivery and `runDigest` fails if it cannot be written
+(`docs/digest-design.md`, "Delivery").
 
 The outbox record is keyed by week (one per week, re-sending a week
 overwrites it) and carries `status`, `sent_at`, `error`, plus `poll_status` /
 `poll_error` for the Game of the Week poll. The sender never throws out of
 its loop: a failed text marks the record `failed` and DMs the admin; a failed
-poll is recorded and logged but never retried or allowed to block the text —
-the same shrug rule the Telegram poll follows in `src/digest/run.ts`.
+poll is recorded and logged but never retried or allowed to block the text.
+Losing a poll is a shrug; losing the digest is not.
 
 ## The poll: post-only
 
-The sender posts a native WhatsApp poll (same question and options as the
-Telegram one). It does **not** read the votes back. WhatsApp poll votes are
+The sender posts a native WhatsApp poll. It does **not** read the votes back. WhatsApp poll votes are
 end-to-end encrypted `messages.update` events; decrypting them requires the
 original poll message to be stored (its `messageSecret` is the key) and a
 session listening all week. That forces daemon-only hosting and adds a store
-of sent messages — deferred. Receipts in next week's digest still come from
-the Telegram poll (MUFF-40).
+of sent messages — deferred. With the Telegram poll gone there is no vote
+count anywhere, so the digest's "how the chat voted" receipts are dormant
+until this is built (`docs/digest-design.md`, "Game of the Week poll").
 
 ## Running it
 
@@ -90,7 +96,7 @@ Env (in `.env` locally, secrets on the host):
 | `WA_PHONE_NUMBER` | The spare number, digits only with country code (`13035550100`). Enables pairing by code. |
 | `WA_GROUP_JID` | The league group, `…@g.us`. Find it with `npm run whatsapp:groups`. |
 | `TELEGRAM_ADMIN_CHAT_ID` | The admin's *private* chat with the bot (`npm run telegram:chats`). Pairing codes and failure alerts go here. Never the league chat. |
-| `TELEGRAM_BOT_TOKEN` | Already set for the digest. Only loaded when an alert is actually sent. |
+| `TELEGRAM_BOT_TOKEN` | The bot that DMs the admin. Only loaded when an alert is actually sent. |
 | `HISTORY_BUCKET` | Same bucket as the digest, so the sender sees the Lambda's outbox. Unset → local `data/outbox/`. |
 
 ### Pairing (first run, and after a 401)
@@ -117,12 +123,15 @@ pointing it at the real one.
 
 ### Failure modes and what you'll see
 
-| What happened | Telegram digest | WhatsApp | Admin DM |
-|---|---|---|---|
-| Sender down on Tuesday | delivered | posts whenever the sender is next up (outbox is durable) | none until a send fails |
-| Session logged out (401) | delivered | nothing until re-paired | "logged out — re-pairing" + a new code |
-| Send throws (bad JID, network) | delivered | record `failed`, no retry | what failed, and which record to flip back to `pending` |
-| Outbox write fails in the Lambda | delivered | never queued | none — `MUFF_RUN.whatsapp_queued: false` in CloudWatch is the signal |
+The league site updates from the digest run itself, so in every row below the
+site still has the week's recap.
+
+| What happened | WhatsApp | Admin DM |
+|---|---|---|
+| Sender down on Tuesday | posts whenever the sender is next up (outbox is durable) | none until a send fails |
+| Session logged out (401) | nothing until re-paired | "logged out — re-pairing" + a new code |
+| Send throws (bad JID, network) | record `failed`, no retry | what failed, and which record to flip back to `pending` |
+| Outbox write fails in the Lambda | never queued | none — the Lambda invocation fails (it is the only delivery), which is the signal |
 
 Each drained record logs one `MUFF_WA` JSON line (`week, run_id, status,
 poll_status, error`) — the sender's equivalent of the digest's `MUFF_RUN`.
