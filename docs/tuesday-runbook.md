@@ -1,7 +1,7 @@
 # Tuesday runbook (MUFF-60)
 
 The digest Lambda fires **Tuesday 7:00 America/Denver** (`muff-digest-tuesday`,
-payload `{}` = "last completed week", queues the digest for the WhatsApp sender). This is
+payload `{}` = "last completed week", publishes the digest to the league site). This is
 the half-asleep checklist: what to check before it fires, what to do when it
 doesn't. Every command runs from the repo root with `.env` in place.
 
@@ -62,8 +62,8 @@ something new (see `eval/README.md`).
 
 ### No MUFF_RUN line
 
-The invocation failed (that is the design: `sendMessage` throws, nothing
-catches). Find out why, then run it by hand — this **delivers**:
+The invocation failed (that is the design: a sending run that
+cannot update the site throws). Find out why, then run it by hand — this **delivers**:
 
 ```bash
 aws logs tail /aws/lambda/muff-digest --region us-east-2 --since 2h | grep -v INFO
@@ -71,8 +71,8 @@ aws lambda invoke --function-name muff-digest --region us-east-2 --cli-read-time
 ```
 
 Common causes: Yahoo 999 / token refresh failed (→ degraded mode), Anthropic
-key, or the outbox write failed (S3 permissions — the run throws, since the
-outbox is the only delivery).
+key, or S3 permissions (the run throws if it cannot write
+`site/season.json`).
 
 ### Lambda ran the wrong week
 
@@ -132,17 +132,9 @@ invoke manually after.
 - `aws s3 ls s3://muff-digest-history-998716768903/fixtures/weekly/` — the newest key is the week it will serve; a fixture keyed to the wrong season or week sorts wrong.
 - The fixture provider refuses `get_roster`/`get_matchup` by design; the digest never calls them, so that error means an agent, not the digest.
 
-## Game of the Week poll (MUFF-40)
+## No poll, no chat post
 
-The `MUFF_RUN` line carries `poll_posted`: a Game of the Week poll was queued
-in the outbox with the digest. The WhatsApp sender posts it after the text.
-
-- **`poll_posted: false` on a delivered run** — Yahoo had no projections for
-  the upcoming week yet (off-season / final week: expected). The digest is
-  fine.
-- **Poll queued but not in the group** — the sender's `MUFF_WA` line has
-  `poll_status: "failed"`; it is never retried. Post one by hand if you care.
-- **No "how the chat voted" line in the recap** — expected. Votes were only
-  ever counted from the Telegram poll, and the Telegram league chat was
-  retired in December 2026 (`docs/digest-design.md`).
+Expected. The Telegram league chat and the WhatsApp sender were retired in
+December 2026 (`docs/digest-design.md`, "Delivery"). The digest appears on the
+league site only; share the link in the group if you want people to look.
 

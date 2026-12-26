@@ -3,9 +3,9 @@
  * (web/) fetches this one blob; the Tuesday digest run refreshes it, which is
  * what keeps a link shared once in the group from going stale.
  *
- * Non-fatal by the same rule as the run archive and the WhatsApp outbox: the
- * digest is the product, the site is a side output, and a provider hiccup or
- * a missing IAM grant here must never cost the league its Tuesday message.
+ * publishSite never throws; it returns null and the caller decides. For a
+ * sending digest run that is fatal (run.ts), because this page is the only
+ * place the league reads the digest. For a dry run it is just a log line.
  */
 
 import { store } from "../store.ts";

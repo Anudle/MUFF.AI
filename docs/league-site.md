@@ -63,8 +63,9 @@ Pairings are 1v8, 4v5, 2v7, 3v6 in week 15 with no reseeding, per
 `league-rules.md`; the 1/8 and 4/5 winners meet in week 16, as do the 2/7
 and 3/6 winners (Anu confirmed the bracket shape on 2026-11-23).
 
-**Non-fatal, like the archive and the outbox.** `publishSite()` catches
-everything and returns the key or `null`; the run reports `site_published` on
+**Fatal only for a sending run.** `publishSite()` catches everything and
+returns the key or `null`. A sending digest run throws on `null`, because the
+site is the only place the league reads the digest; a dry run logs it. The run reports `site_published` on
 its result and in the `MUFF_RUN` line. It runs on dry runs too.
 
 **League format lives in `src/site/config.ts`.** No provider exposes "8 teams
@@ -161,7 +162,7 @@ the distribution is the only way in, and only to `site/`.
 
 - **Origin path `/site` is the isolation.** CloudFront prefixes every request
   with it, so `/digest-history.json` asks S3 for `site/digest-history.json`.
-  No URL reaches `runs/`, `outbox/` or `digest-history.json`.
+  No URL reaches `runs/` or `digest-history.json`.
 - **The `Condition` on the bucket policy is not optional.** Without
   `AWS:SourceArn`, any CloudFront distribution in any account could read
   `site/*`.

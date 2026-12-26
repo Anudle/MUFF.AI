@@ -1,7 +1,7 @@
 /**
  * Print every chat the bot has seen recently, with its id — the way to find
- * TELEGRAM_ADMIN_CHAT_ID (your private chat with the bot, where WhatsApp
- * sender failures and scout alerts go). Message the bot once, then run this.
+ * TELEGRAM_ADMIN_CHAT_ID (your private chat with the bot, where
+ * scout alerts go). Message the bot once, then run this.
  *
  *   npm run telegram:chats
  *

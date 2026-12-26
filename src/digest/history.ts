@@ -7,8 +7,7 @@
  *
  * MUFF-40 kept the Game of the Week poll in the same blob while it was a
  * Telegram poll that the next run closed and counted. The league chat was
- * retired in December 2026; the poll is now post-only in WhatsApp
- * (outbox.ts) and nothing about it is stored here.
+ * retired in December 2026 and the poll went with it.
  *
  * The local-file-vs-S3 seam moved to store.ts in MUFF-16 (the run archive
  * needed the same one).
@@ -18,7 +17,7 @@ import { store } from "../store.ts";
 
 /**
  * Final vote counts, in the poll's option order. What facts.ts turns into
- * percentages — currently fed by nothing, since WhatsApp votes are not read back.
+ * percentages — currently fed by nothing, since there is no poll.
  */
 export interface PollTally {
   options: { team: string; votes: number }[];

@@ -35,10 +35,6 @@ records instead of a cold start.
 | `cost` | Model, token counts, USD. Sums to the season number. |
 | `duration_ms`, `delivery_attempted`, `run_id` | Operational: did it go out, how slow, which invocation. |
 
-The WhatsApp handoff (MUFF-62) has its own key: `outbox/{season}-w{week}.json`,
-one mutable record per week (`status` pending → sent/failed, `poll_status`),
-written by the digest and flipped by the sender — see `docs/whatsapp-sender.md`.
-
 Week is zero-padded in the key so `w07` sorts before `w16` — the archive is
 meant to be read in order by a `sort()` and nothing more clever.
 
@@ -60,11 +56,9 @@ quality query can split API weeks from hand-transcribed degraded-mode weeks
 (`ingested_by` names the transcriber). The model never sees provenance and the
 groundedness checker ignores it.
 
-`whatsapp_queued` (MUFF-62) says whether the run wrote its outbox record, and
-`delivered` is now the same value (the Telegram league chat was retired in
-December 2026); neither means the message is in WhatsApp. That is the sender's job, and the sender
-logs its own `MUFF_WA` line per drained record (`week, run_id, status,
-poll_status, error`) to wherever it runs.
+`delivered` means a sending run updated the league site, the only delivery
+since the chat channels were retired in December 2026. A sending run that
+could not update it throws, so it leaves no `MUFF_RUN` line at all.
 
 `site_published` (MUFF-71) says whether the run rewrote the league site's
 snapshot (`site/season.json`, see `docs/league-site.md`). `false` means the

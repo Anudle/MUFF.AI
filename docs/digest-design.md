@@ -1,7 +1,7 @@
 # Tuesday digest pipeline — design decisions (MUFF-38)
 
 Pipeline: `src/digest/{facts,generate,render}.ts` · Runner: `npm run digest`
-`npm run digest -- --week 15` for a specific week · `--send` queues it for the WhatsApp sender.
+`npm run digest -- --week 15` for a specific week · `--send` publishes it to the league site.
 
 ## Workflow, not agent — the deliberate contrast with MUFF-13
 
@@ -14,9 +14,9 @@ open-ended tasks, workflows for prescribed ones.)
 
 ```
 gatherWeekFacts()            generateDigest()          renderDigest()
- results/standings/    →      ONE Opus call with   →    layout in code    →  WhatsApp outbox
- transactions/rosters         JSON schema output         (*bold* is native
- → derived stats in CODE                                 WhatsApp markup)
+ results/standings/    →      ONE Opus call with   →    layout in code    →  league site
+ transactions/rosters         JSON schema output         (+ a text version
+ → derived stats in CODE                                 for the archive)
 ```
 
 ## Grounding: compute in code, joke in the model
@@ -77,69 +77,53 @@ depended on them (`game_notes_count`, `trash_talk_*`, `waiver_watch_grounded`)
 are gone with the sections.
 
 Rendering is code, not model output: layout consistency shouldn't depend on
-sampling. `*bold*` is native WhatsApp markup, and the league site renders the
-structured digest itself — no per-channel formatter.
+sampling. The league site draws the structured digest itself; the rendered text is for
+the archive, the log, and pasting into a chat by hand.
 
-## Delivery: the WhatsApp outbox (MUFF-62)
+## Delivery: the league site
 
-A delivering run writes one record per week to `outbox/<season>-wNN.json` in
-the store (`src/digest/outbox.ts`: the text, the Game of the Week
-question/options, `status: "pending"`) and that is the whole of delivery. A
-separate long-lived process, `src/whatsapp/`, drains the outbox into the
-league's WhatsApp group. The Lambda never touches WhatsApp: it is stateless
-and short-lived, and a WhatsApp Web session is neither. Design, trade-offs and
-the ToS caveat: `docs/whatsapp-sender.md`. The league site gets the same
-digest through `publishSite` (`docs/league-site.md`).
+A sending run hands its digest to `publishSite`, which writes it into
+`site/season.json`; the static page reads that (`docs/league-site.md`). That is
+the whole of delivery. Because it is the only place the league sees the
+digest, `runDigest` throws if a sending run could not write it: the Lambda
+reports an error and the scheduler retries, rather than a week silently never
+appearing. A dry run rebuilds the numbers but keeps the published recap.
 
-**The Telegram league chat was retired in December 2026.** Until then a
-delivering run posted to Telegram first and treated the outbox as a non-fatal
-extra. The league reads WhatsApp and the site; the Telegram chat and its
-never-finished command bot had no traction, so both went. Two consequences
-worth knowing:
+**Two chat channels were tried and retired in December 2026.**
 
-- **The outbox write is now fatal.** It used to be a shrug because Telegram
-  already had the digest. Now it is the delivery, so `runDigest` throws if the
-  record cannot be written — a run that reports success with nothing queued is
-  the failure nobody would see. Everything else that can fail (archive, site)
-  still comes first and stays non-fatal.
-- **"Delivered" means queued.** If the sender process is down, the digest
-  waits in the outbox; the site still updates. `MUFF_RUN.delivered` is
-  `whatsapp_queued`.
+- *Telegram* got the digest and a weekly poll all season, but the league
+  followed the site instead.
+- *WhatsApp* (MUFF-62) is where the league actually talks, but it has no bot
+  API for consumer groups. A linked-device sender was built on the unofficial
+  protocol; it needed a spare number, a long-lived host and a terms-of-service
+  risk, and was never set up. The code is in git history before this change
+  (`src/whatsapp/`, `docs/whatsapp-sender.md`).
 
+Nothing announces a new digest to the group, so someone shares the site link.
 Telegram survives only as a private alert channel to the admin
-(`TELEGRAM_ADMIN_CHAT_ID`): WhatsApp sender failures and scout alerts, through
-the one function left in `src/telegram/bot.ts`.
+(`TELEGRAM_ADMIN_CHAT_ID`) for scout alerts, through the one function left in
+`src/telegram/bot.ts`.
 
-## Game of the Week poll (MUFF-40)
+## Game of the Week (MUFF-40)
 
-One native WhatsApp poll a week for the upcoming week's marquee matchup,
-posted by the sender right after the digest. Exactly one — a single Game of
-the Week is an event, seven polls is a chore.
+One upcoming matchup, named at the end of the rendered text. The league site
+does not show it yet.
 
 - **Selection is code** (`pickGameOfTheWeek` in `facts.ts`): the upcoming
   scoreboard's closest projected margin, tiebreak combined points-for. The
-  model never chooses — a "marquee" game picked by vibes can't be explained
-  to the chat, a projected margin can. Yahoo publishes projections for
-  `current_week` by Tuesday, so `gatherWeekFacts` fetches `week + 1` and
-  treats any failure (off-season, final week, fixture provider) as "no poll",
-  never as a failed digest. In the playoffs only title games are candidates
-  (see "Playoff weeks").
-- **The tease is layout** (`render.ts`): teams, records, projections, "vote
-  below". The poll is a separate message, so the digest points at it
-  deterministically; the model is told not to mention it.
-- **It is post-only.** WhatsApp votes are end-to-end encrypted and are not
-  read back (`docs/whatsapp-sender.md`).
+  model never chooses — a "marquee" game picked by vibes can't be explained,
+  a projected margin can. Yahoo publishes projections for `current_week` by
+  Tuesday, so `gatherWeekFacts` fetches `week + 1` and treats any failure
+  (off-season, final week, fixture provider) as "no game", never as a failed
+  digest. In the playoffs only title games are candidates (see "Playoff weeks").
+- **The line is layout** (`render.ts`); the model is told not to mention it.
 
-**Receipts are dormant.** While the poll lived in Telegram, the next Tuesday's
-run closed it (`stopPoll`) and the recap opened with how the chat voted ("73%
-of you backed Barry. The 27% were right."). That needed a vote count, and the
-only source was the Telegram poll. The pure half is still here —
-`deriveGroupPredictions` turns a tally into `group_predictions` with
-percentages computed in code, the prompt opens the recap with them when
-present, and `poll_receipts_grounded` fails any prose that talks votes without
-them — but `gatherWeekFacts` passes no tally, so `group_predictions` is always
-null and the model is told not to mention polls. It comes back the day
-something can count WhatsApp votes; nothing else has to change.
+**The poll and its receipts are dormant.** It was a Telegram poll: the next
+Tuesday's run closed it and the recap opened with how the chat voted. The pure
+half is still here (`deriveGroupPredictions`, the prompt rule, the
+`poll_receipts_grounded` check), but `gatherWeekFacts` passes no tally, so
+`group_predictions` is always null and the model is told not to mention polls.
+It would come back if something could count votes again, for example on the site.
 
 ## Playoff weeks
 

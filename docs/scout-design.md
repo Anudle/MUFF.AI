@@ -68,10 +68,8 @@ league-site link reads that) and refuses to send if the admin chat id is
 unset rather than falling back to the league chat. The board is a generated
 file outside `web/`, so `npm run site:bundle` cannot pick it up.
 
-**Calls `sendMessage` directly, not `notifyAdmin`.** `notifyAdmin`
-(`src/whatsapp/alert.ts`) swallows failures, which is right for a sender
-daemon's alerts and wrong here: a swallowed failure would mark a pickup as
-sent that never arrived.
+**A failed send is a failed run.** `sendMessage` throws and the scout lets it:
+a swallowed failure would mark a pickup as sent that never arrived.
 
 ## What the spike found (2026-11-25)
 
