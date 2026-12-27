@@ -1,6 +1,6 @@
 # MUFF.ai 🏈
 
-Monarch United Fantasy Football's agentic league companion. Claude agent over fantasy league data (MCP tools), with an autonomous Tuesday digest posted to the league's WhatsApp group and a league site.
+Monarch United Fantasy Football's agentic league companion. Claude agent over fantasy league data (MCP tools), with an autonomous Tuesday digest published to a league site.
 
 ## Data providers
 

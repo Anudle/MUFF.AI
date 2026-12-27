@@ -187,8 +187,7 @@ export async function gatherWeekFacts(week?: number): Promise<WeekFacts> {
     // Off-season, final week, or a provider that refuses future weeks
     // (fixture mode): no upcoming scoreboard means no poll, not a failed digest.
     upcoming: await getWeekResults(w + 1).catch(() => null),
-    // No vote source: the Telegram league chat that hosted the poll is retired
-    // and WhatsApp votes cannot be read back (docs/whatsapp-sender.md).
+    // No vote source: the Telegram league chat that hosted the poll is retired.
     poll: null,
   });
 }

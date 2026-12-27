@@ -1,6 +1,6 @@
 /**
  * Season awards — the pipeline: pick the season's weeks from the run archive,
- * derive, generate (gated, one retry), render, archive, and optionally deliver.
+ * derive, generate (gated, one retry), render, archive, and optionally publish to the league site.
  *
  * It is a script, not a schedule: awards go out once a year, the Tuesday
  * after the final, and a human should read them before the league does. Like
@@ -9,7 +9,6 @@
 
 import { listRuns, loadRun, type RunRecord } from "../digest/archive.ts";
 import { addCosts, type RunCost } from "../digest/cost.ts";
-import { OUTBOX_PREFIX, saveOutbox } from "../digest/outbox.ts";
 import { selectCorpusRuns } from "../rag/chunk.ts";
 import { publishAwards } from "../site/publish.ts";
 import { store } from "../store.ts";
@@ -20,8 +19,6 @@ import { checkAwards, renderAwards, type AwardsCheck } from "./render.ts";
 const MAX_GENERATIONS = 2;
 
 export const awardsKey = (season: string) => `awards/${season}.json`;
-/** Sorts after every weekly record, and the sender drains anything pending under the prefix. */
-export const awardsOutboxKey = (season: string) => `${OUTBOX_PREFIX}/${season}-awards.json`;
 
 export interface AwardsRecord {
   season: string;
@@ -55,7 +52,6 @@ export interface AwardsRunResult {
   /** Weeks 1..last with no archived digest; an award may be missing a better claimant from one of these. */
   missing_weeks: number[];
   archived: string;
-  queued: string | null;
   site: string | null;
 }
 
@@ -85,15 +81,13 @@ export async function runAwards(opts: { season?: string; send: boolean }): Promi
   const archived = awardsKey(facts.season);
   await store.write(archived, record);
 
-  let queued: string | null = null;
   let site: string | null = null;
   if (opts.send) {
     // Unlike a Tuesday digest nobody is waiting on a clock, so a post that
     // failed its own gate twice is held back rather than shipped.
     if (!record.gate.pass) throw new Error("Awards failed the gate twice; nothing was sent. Re-run, or read the archived record and fix the prompt.");
-    queued = awardsOutboxKey(facts.season);
-    await saveOutbox(queued, { season: facts.season, week: lastWeek, run_id: `awards-${facts.season}`, text, created_at: record.generated_at, status: "pending" });
     site = await publishAwards(facts, record.prose);
+    if (!site) throw new Error("Awards were generated and archived but the league site could not be updated (see the error above).");
   }
-  return { record, missing_weeks: missing, archived, queued, site };
+  return { record, missing_weeks: missing, archived, site };
 }

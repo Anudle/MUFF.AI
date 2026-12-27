@@ -1,7 +1,7 @@
 # Season awards — design decisions
 
 Pipeline: `src/awards/{derive,generate,render,run}.ts` · Runner: `npm run awards`
-(dry run) · `-- --send` queues it for WhatsApp and puts it on the league site ·
+(dry run) · `-- --send` puts it on the league site ·
 `-- --season 2026` for a specific season.
 
 One post a year, the Tuesday after the final: a dozen awards, each with a
@@ -72,13 +72,11 @@ runs the script, so `--send` throws instead.
 
 ## Delivery
 
-`--send` does two things, after archiving the record to `awards/<season>.json`:
-
-- writes `outbox/<season>-awards.json` (`status: "pending"`). The WhatsApp
-  sender drains every pending record under `outbox/`, so it needs no change.
-- `publishAwards` adds an `awards` block to the site snapshot in place — no
-  refetch of the season — and `publishSite` carries it forward, the same way
-  it carries the week's digest, so a later run cannot erase it.
+After archiving the record to `awards/<season>.json`, `--send` calls
+`publishAwards`, which adds an `awards` block to the site snapshot in place — no
+refetch of the season. `publishSite` carries it forward, the same way it
+carries the week's digest, so a later run cannot erase it. If the snapshot
+can't be written, `--send` throws: the site is the only delivery.
 
 It is a script, not a Lambda or a schedule: it runs once a year and should be
 read before it is sent. Run it against the deployed store
